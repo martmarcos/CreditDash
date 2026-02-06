@@ -1,0 +1,1559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LawnStarter Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #0a1a0f;
+            --bg-secondary: #0f2415;
+            --bg-card: #132819;
+            --accent-primary: #4ade80;
+            --accent-secondary: #22d3ee;
+            --accent-warning: #fbbf24;
+            --text-primary: #ecfdf5;
+            --text-secondary: #86efac;
+            --border: #1e4d2b;
+            --positive: #4ade80;
+            --negative: #fb7185;
+            --grass-dark: #15803d;
+            --grass-light: #86efac;
+            --sky-blue: #22d3ee;
+        }
+
+        body {
+            font-family: 'Manrope', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        .background-grid {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                radial-gradient(circle at 20% 50%, rgba(74, 222, 128, 0.03) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(34, 211, 238, 0.03) 0%, transparent 50%),
+                linear-gradient(var(--border) 1px, transparent 1px),
+                linear-gradient(90deg, var(--border) 1px, transparent 1px);
+            background-size: 100% 100%, 100% 100%, 50px 50px, 50px 50px;
+            opacity: 0.5;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 2rem;
+            position: relative;
+            z-index: 1;
+        }
+
+        header {
+            margin-bottom: 3rem;
+            padding-bottom: 2rem;
+            border-bottom: 2px solid var(--border);
+            animation: slideDown 0.6s ease-out;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        h1 {
+            font-size: 3.5rem;
+            font-weight: 800;
+            letter-spacing: -0.03em;
+            background: linear-gradient(135deg, var(--accent-primary), var(--sky-blue));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 0.5rem;
+        }
+
+        .subtitle {
+            font-size: 1.1rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .upload-section {
+            background: var(--bg-card);
+            border: 2px dashed var(--border);
+            border-radius: 16px;
+            padding: 2.5rem;
+            margin-bottom: 2rem;
+            text-align: center;
+            transition: all 0.3s ease;
+            animation: fadeIn 0.8s ease-out 0.2s both;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .upload-section:hover {
+            border-color: var(--accent-primary);
+            background: rgba(74, 222, 128, 0.05);
+        }
+
+        .upload-section.dragover {
+            border-color: var(--accent-primary);
+            background: rgba(74, 222, 128, 0.1);
+            transform: scale(1.02);
+        }
+
+        .upload-label {
+            display: inline-block;
+            padding: 1rem 2.5rem;
+            background: linear-gradient(135deg, var(--accent-primary), var(--grass-dark));
+            color: var(--bg-primary);
+            border-radius: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 1rem;
+        }
+
+        .upload-label:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(74, 222, 128, 0.4);
+        }
+
+        #csvFile {
+            display: none;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+            animation: fadeIn 0.8s ease-out 0.4s both;
+        }
+
+        .stat-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 2rem;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: linear-gradient(90deg, var(--accent-primary), var(--sky-blue));
+            transform: scaleX(0);
+            transform-origin: left;
+            transition: transform 0.3s ease;
+        }
+
+        .stat-card:hover::before {
+            transform: scaleX(1);
+        }
+
+        .stat-card:hover {
+            transform: translateY(-4px);
+            border-color: var(--accent-primary);
+            box-shadow: 0 12px 40px rgba(74, 222, 128, 0.2);
+        }
+
+        .stat-label {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+
+        .stat-value {
+            font-size: 2.5rem;
+            font-weight: 800;
+            font-family: 'JetBrains Mono', monospace;
+            letter-spacing: -0.02em;
+        }
+
+        .stat-value.positive {
+            color: var(--positive);
+        }
+
+        .stat-value.negative {
+            color: var(--negative);
+        }
+
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 2rem;
+            margin-bottom: 2rem;
+            animation: fadeIn 0.8s ease-out 0.6s both;
+        }
+
+        .chart-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 2rem;
+            transition: all 0.3s ease;
+        }
+
+        .chart-card:hover {
+            border-color: var(--accent-primary);
+        }
+
+        .chart-title {
+            font-size: 1.3rem;
+            font-weight: 700;
+            margin-bottom: 1.5rem;
+            color: var(--text-primary);
+        }
+
+        .filters {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin-bottom: 2rem;
+            animation: fadeIn 0.8s ease-out 0.8s both;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 2rem;
+            border-bottom: 2px solid var(--border);
+            padding-bottom: 0;
+            animation: fadeIn 0.8s ease-out 0.9s both;
+        }
+
+        .tab-button {
+            padding: 1rem 2rem;
+            background: transparent;
+            border: none;
+            border-bottom: 3px solid transparent;
+            color: var(--text-secondary);
+            font-family: 'Manrope', sans-serif;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            bottom: -2px;
+        }
+
+        .tab-button:hover {
+            color: var(--accent-primary);
+            background: rgba(74, 222, 128, 0.05);
+        }
+
+        .tab-button.active {
+            color: var(--accent-primary);
+            border-bottom-color: var(--accent-primary);
+        }
+
+        .filter-group {
+            flex: 1;
+            min-width: 200px;
+        }
+
+        .filter-group label {
+            display: block;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin-bottom: 0.5rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            font-weight: 600;
+        }
+
+        select, input {
+            width: 100%;
+            padding: 0.9rem 1.2rem;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            color: var(--text-primary);
+            font-family: 'Manrope', sans-serif;
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+        }
+
+        select:focus, input:focus {
+            outline: none;
+            border-color: var(--accent-primary);
+            box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.15);
+        }
+
+        .table-container {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            overflow: hidden;
+            animation: fadeIn 0.8s ease-out 1s both;
+        }
+
+        .table-header {
+            padding: 1.5rem 2rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .table-header h2 {
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+            max-height: 600px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        thead {
+            position: sticky;
+            top: 0;
+            background: var(--bg-secondary);
+            z-index: 10;
+        }
+
+        th {
+            padding: 1.2rem 1.5rem;
+            text-align: left;
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            border-bottom: 2px solid var(--border);
+        }
+
+        td {
+            padding: 1.2rem 1.5rem;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.95rem;
+        }
+
+        tbody tr {
+            transition: background 0.2s ease;
+        }
+
+        tbody tr:hover {
+            background: rgba(74, 222, 128, 0.08);
+        }
+
+        .amount-positive {
+            color: var(--positive);
+            font-weight: 600;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .amount-negative {
+            color: var(--negative);
+            font-weight: 600;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 0.4rem 0.9rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .badge.customer {
+            background: rgba(74, 222, 128, 0.2);
+            color: var(--positive);
+            border: 1px solid var(--grass-dark);
+        }
+
+        .badge.contractor {
+            background: rgba(251, 113, 133, 0.2);
+            color: var(--negative);
+            border: 1px solid rgba(251, 113, 133, 0.4);
+        }
+
+        .loading {
+            text-align: center;
+            padding: 3rem;
+            color: var(--text-secondary);
+        }
+
+        .spinner {
+            border: 3px solid var(--border);
+            border-top: 3px solid var(--accent-primary);
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 1rem;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .pagination {
+            display: flex;
+            justify-content: center;
+            gap: 0.5rem;
+            padding: 2rem;
+            flex-wrap: wrap;
+        }
+
+        .pagination button {
+            padding: 0.7rem 1.2rem;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-primary);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 600;
+        }
+
+        .pagination button:hover:not(:disabled) {
+            background: var(--accent-primary);
+            color: var(--bg-primary);
+            border-color: var(--accent-primary);
+        }
+
+        .pagination button.active {
+            background: var(--accent-primary);
+            color: var(--bg-primary);
+            border-color: var(--accent-primary);
+        }
+
+        .pagination button:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .refund-filter-section {
+            margin-bottom: 2rem;
+            padding: 1.5rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+        }
+
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 2.5rem;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .filters {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="background-grid"></div>
+    
+    <div class="container">
+        <header>
+            <h1>🌿 LawnStarter</h1>
+            <p class="subtitle">Outdoor Service Credits & Analytics Platform</p>
+        </header>
+
+        <div class="upload-section" id="uploadSection">
+            <h3 style="margin-bottom: 1rem; font-size: 1.3rem;">📊 Upload CSV Data</h3>
+            <p style="color: var(--text-secondary); margin-bottom: 1.5rem;">
+                Drag and drop your CSV file here or click to browse
+            </p>
+            <label class="upload-label" for="csvFile">
+                Choose File
+            </label>
+            <input type="file" id="csvFile" accept=".csv">
+            <p style="margin-top: 1rem; font-size: 0.85rem; color: var(--text-secondary);">
+                <span id="fileName">No file selected</span>
+            </p>
+        </div>
+
+        <div class="filters" id="filters" style="display: none;">
+            <div class="filter-group">
+                <label>Agent</label>
+                <select id="agentFilter">
+                    <option value="">All Agents</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label>Side</label>
+                <select id="sideFilter">
+                    <option value="">All</option>
+                    <option value="Customer">Customer</option>
+                    <option value="Contractor">Contractor</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label>Service Type</label>
+                <select id="serviceFilter">
+                    <option value="">All Services</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label>Date Range</label>
+                <input type="month" id="dateFilter">
+            </div>
+        </div>
+
+        <div class="tabs" id="tabs" style="display: none;">
+            <button class="tab-button active" data-tab="overview">Overview</button>
+            <button class="tab-button" data-tab="refund-analysis">Refund Reason Analysis</button>
+        </div>
+
+        <div id="dashboardContent" style="display: none;">
+            <!-- Overview Tab -->
+            <div id="overviewTab" class="tab-content active">
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-label">Total Credits</div>
+                        <div class="stat-value positive" id="totalCredits">$0</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Total Debits</div>
+                        <div class="stat-value negative" id="totalDebits">$0</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Net Balance</div>
+                        <div class="stat-value" id="netBalance">$0</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Total Transactions</div>
+                        <div class="stat-value" id="totalTransactions">0</div>
+                    </div>
+                </div>
+
+                <div class="charts-grid">
+                    <div class="chart-card">
+                        <h3 class="chart-title">Refund Reason Weekly Trend</h3>
+                        <canvas id="refundTrendChart"></canvas>
+                    </div>
+                    <div class="chart-card">
+                        <h3 class="chart-title">Distribution by Side</h3>
+                        <canvas id="sideChart"></canvas>
+                    </div>
+                    <div class="chart-card">
+                        <h3 class="chart-title">Top Service Types</h3>
+                        <canvas id="serviceChart"></canvas>
+                    </div>
+                    <div class="chart-card">
+                        <h3 class="chart-title">Top Agents by Activity</h3>
+                        <canvas id="agentChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="table-container">
+                    <div class="table-header">
+                        <h2>Transaction Details</h2>
+                    </div>
+                    <div class="table-wrapper">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Ticket ID</th>
+                                    <th>Agent</th>
+                                    <th>Side</th>
+                                    <th>Service Type</th>
+                                    <th>Amount</th>
+                                    <th>Note</th>
+                                </tr>
+                            </thead>
+                            <tbody id="transactionTable">
+                                <!-- Data will be inserted here -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="pagination" id="pagination"></div>
+                </div>
+            </div>
+
+            <!-- Refund Analysis Tab -->
+            <div id="refundAnalysisTab" class="tab-content">
+                <div class="refund-filter-section">
+                    <div class="filter-group" style="max-width: 400px;">
+                        <label>Select Refund Reason</label>
+                        <select id="refundReasonFilter">
+                            <option value="">All Refund Reasons</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-label">Total Occurrences</div>
+                        <div class="stat-value" id="refundOccurrences">0</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Total Amount Refunded</div>
+                        <div class="stat-value negative" id="refundAmount">$0</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Avg Refund Amount</div>
+                        <div class="stat-value" id="refundAverage">$0</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Most Common Service</div>
+                        <div class="stat-value" style="font-size: 1.5rem;" id="refundTopService">N/A</div>
+                    </div>
+                </div>
+
+                <div class="charts-grid">
+                    <div class="chart-card">
+                        <h3 class="chart-title">Refund Trend Over Time</h3>
+                        <canvas id="refundTimeChart"></canvas>
+                    </div>
+                    <div class="chart-card">
+                        <h3 class="chart-title">Customer vs Contractor</h3>
+                        <canvas id="refundSideChart"></canvas>
+                    </div>
+                    <div class="chart-card">
+                        <h3 class="chart-title">Top Services by Occurrence</h3>
+                        <canvas id="refundServiceChart"></canvas>
+                    </div>
+                    <div class="chart-card">
+                        <h3 class="chart-title">Top Agents Handling This Reason</h3>
+                        <canvas id="refundAgentChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="table-container">
+                    <div class="table-header">
+                        <h2>Refund Transactions</h2>
+                    </div>
+                    <div class="table-wrapper">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Ticket ID</th>
+                                    <th>Agent</th>
+                                    <th>Side</th>
+                                    <th>Service Type</th>
+                                    <th>Amount</th>
+                                    <th>Note</th>
+                                </tr>
+                            </thead>
+                            <tbody id="refundTransactionTable">
+                                <!-- Data will be inserted here -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="pagination" id="refundPagination"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="loadingIndicator" class="loading" style="display: none;">
+            <div class="spinner"></div>
+            <p>Processing your data...</p>
+        </div>
+    </div>
+
+    <script>
+        let allData = [];
+        let filteredData = [];
+        let charts = {};
+        let refundCharts = {};
+        const ITEMS_PER_PAGE = 50;
+        let currentPage = 1;
+        let refundCurrentPage = 1;
+        let selectedRefundReason = '';
+
+        // File upload handling
+        const fileInput = document.getElementById('csvFile');
+        const uploadSection = document.getElementById('uploadSection');
+        const fileName = document.getElementById('fileName');
+
+        fileInput.addEventListener('change', handleFileSelect);
+
+        // Drag and drop
+        uploadSection.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadSection.classList.add('dragover');
+        });
+
+        uploadSection.addEventListener('dragleave', () => {
+            uploadSection.classList.remove('dragover');
+        });
+
+        uploadSection.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadSection.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0 && files[0].name.endsWith('.csv')) {
+                fileInput.files = files;
+                handleFileSelect();
+            }
+        });
+
+        function handleFileSelect() {
+            const file = fileInput.files[0];
+            if (file) {
+                fileName.textContent = file.name;
+                document.getElementById('loadingIndicator').style.display = 'block';
+                
+                Papa.parse(file, {
+                    header: true,
+                    skipEmptyLines: true,
+                    complete: function(results) {
+                        allData = results.data;
+                        filteredData = [...allData];
+                        initializeDashboard();
+                        document.getElementById('loadingIndicator').style.display = 'none';
+                    },
+                    error: function(error) {
+                        alert('Error parsing CSV: ' + error.message);
+                        document.getElementById('loadingIndicator').style.display = 'none';
+                    }
+                });
+            }
+        }
+
+        function initializeDashboard() {
+            document.getElementById('dashboardContent').style.display = 'block';
+            document.getElementById('filters').style.display = 'flex';
+            document.getElementById('tabs').style.display = 'flex';
+            
+            populateFilters();
+            populateRefundReasons();
+            updateDashboard();
+            setupFilterListeners();
+            setupTabListeners();
+            setupRefundAnalysisListeners();
+        }
+
+        function populateFilters() {
+            // Populate agent filter
+            const agents = [...new Set(allData.map(d => d.agent_name))].filter(Boolean).sort();
+            const agentFilter = document.getElementById('agentFilter');
+            agents.forEach(agent => {
+                const option = document.createElement('option');
+                option.value = agent;
+                option.textContent = agent;
+                agentFilter.appendChild(option);
+            });
+
+            // Populate service filter
+            const services = [...new Set(allData.map(d => d.service_type))].filter(Boolean).sort();
+            const serviceFilter = document.getElementById('serviceFilter');
+            services.forEach(service => {
+                const option = document.createElement('option');
+                option.value = service;
+                option.textContent = service;
+                serviceFilter.appendChild(option);
+            });
+        }
+
+        function populateRefundReasons() {
+            const refundReasons = [...new Set(allData
+                .map(d => d.refund_reason)
+                .filter(reason => reason && reason.trim() !== ''))]
+                .sort();
+            
+            const refundReasonFilter = document.getElementById('refundReasonFilter');
+            refundReasonFilter.innerHTML = '<option value="">All Refund Reasons</option>';
+            
+            refundReasons.forEach(reason => {
+                const option = document.createElement('option');
+                option.value = reason;
+                option.textContent = reason;
+                refundReasonFilter.appendChild(option);
+            });
+        }
+
+        function setupFilterListeners() {
+            ['agentFilter', 'sideFilter', 'serviceFilter', 'dateFilter'].forEach(id => {
+                document.getElementById(id).addEventListener('change', applyFilters);
+            });
+        }
+
+        function setupTabListeners() {
+            const tabButtons = document.querySelectorAll('.tab-button');
+            tabButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    // Remove active class from all buttons and content
+                    tabButtons.forEach(btn => btn.classList.remove('active'));
+                    document.querySelectorAll('.tab-content').forEach(content => {
+                        content.classList.remove('active');
+                    });
+                    
+                    // Add active class to clicked button
+                    button.classList.add('active');
+                    
+                    // Show corresponding tab content
+                    const tabName = button.dataset.tab;
+                    if (tabName === 'overview') {
+                        document.getElementById('overviewTab').classList.add('active');
+                    } else if (tabName === 'refund-analysis') {
+                        document.getElementById('refundAnalysisTab').classList.add('active');
+                        updateRefundAnalysis();
+                    }
+                });
+            });
+        }
+
+        function setupRefundAnalysisListeners() {
+            document.getElementById('refundReasonFilter').addEventListener('change', (e) => {
+                selectedRefundReason = e.target.value;
+                refundCurrentPage = 1;
+                updateRefundAnalysis();
+            });
+        }
+
+        function applyFilters() {
+            const agentFilter = document.getElementById('agentFilter').value;
+            const sideFilter = document.getElementById('sideFilter').value;
+            const serviceFilter = document.getElementById('serviceFilter').value;
+            const dateFilter = document.getElementById('dateFilter').value;
+
+            filteredData = allData.filter(row => {
+                if (agentFilter && row.agent_name !== agentFilter) return false;
+                if (sideFilter && row.side !== sideFilter) return false;
+                if (serviceFilter && row.service_type !== serviceFilter) return false;
+                if (dateFilter && row.balanceitem_created_at) {
+                    const rowDate = new Date(row.balanceitem_created_at);
+                    const filterDate = new Date(dateFilter);
+                    if (rowDate.getFullYear() !== filterDate.getFullYear() || 
+                        rowDate.getMonth() !== filterDate.getMonth()) {
+                        return false;
+                    }
+                }
+                return true;
+            });
+
+            currentPage = 1;
+            updateDashboard();
+        }
+
+        function updateDashboard() {
+            updateStats();
+            updateCharts();
+            updateTable();
+        }
+
+        function updateRefundAnalysis() {
+            const refundData = filteredData.filter(row => {
+                if (!row.refund_reason || row.refund_reason.trim() === '') return false;
+                if (selectedRefundReason && row.refund_reason !== selectedRefundReason) return false;
+                return true;
+            });
+
+            // Update stats
+            const totalOccurrences = refundData.length;
+            const totalAmount = refundData.reduce((sum, row) => sum + Math.abs(parseFloat(row.amount) || 0), 0);
+            const avgAmount = totalOccurrences > 0 ? totalAmount / totalOccurrences : 0;
+
+            // Find most common service
+            const serviceCounts = {};
+            refundData.forEach(row => {
+                const service = row.service_type || 'Unknown';
+                serviceCounts[service] = (serviceCounts[service] || 0) + 1;
+            });
+            const topService = Object.entries(serviceCounts).sort((a, b) => b[1] - a[1])[0];
+
+            document.getElementById('refundOccurrences').textContent = totalOccurrences.toLocaleString();
+            document.getElementById('refundAmount').textContent = '$' + totalAmount.toFixed(2);
+            document.getElementById('refundAverage').textContent = '$' + avgAmount.toFixed(2);
+            document.getElementById('refundTopService').textContent = topService ? topService[0] : 'N/A';
+
+            // Update charts
+            updateRefundTimeChart(refundData);
+            updateRefundSideChart(refundData);
+            updateRefundServiceChart(refundData);
+            updateRefundAgentChart(refundData);
+
+            // Update table
+            updateRefundTable(refundData);
+        }
+
+        function updateRefundTimeChart(refundData) {
+            const dailyData = {};
+            
+            refundData.forEach(row => {
+                if (row.balanceitem_created_at) {
+                    const date = new Date(row.balanceitem_created_at);
+                    const dateKey = date.toISOString().split('T')[0];
+                    dailyData[dateKey] = (dailyData[dateKey] || 0) + 1;
+                }
+            });
+
+            const sortedDates = Object.keys(dailyData).sort();
+            const labels = sortedDates.map(d => {
+                const date = new Date(d);
+                return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            });
+            const counts = sortedDates.map(d => dailyData[d]);
+
+            if (refundCharts.time) refundCharts.time.destroy();
+            
+            const ctx = document.getElementById('refundTimeChart').getContext('2d');
+            refundCharts.time = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Occurrences',
+                        data: counts,
+                        borderColor: '#4ade80',
+                        backgroundColor: 'rgba(74, 222, 128, 0.2)',
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: { color: '#8b95a8', precision: 0 },
+                            grid: { color: 'rgba(42, 49, 68, 0.5)' }
+                        },
+                        x: {
+                            ticks: { color: '#8b95a8' },
+                            grid: { color: 'rgba(42, 49, 68, 0.5)' }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateRefundSideChart(refundData) {
+            const sideData = { Customer: 0, Contractor: 0 };
+            
+            refundData.forEach(row => {
+                if (row.side === 'Customer') {
+                    sideData.Customer++;
+                } else if (row.side === 'Contractor') {
+                    sideData.Contractor++;
+                }
+            });
+
+            if (refundCharts.side) refundCharts.side.destroy();
+            
+            const ctx = document.getElementById('refundSideChart').getContext('2d');
+            refundCharts.side = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Customer', 'Contractor'],
+                    datasets: [{
+                        data: [sideData.Customer, sideData.Contractor],
+                        backgroundColor: ['#4ade80', '#22d3ee'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: {
+                            labels: { color: '#e8ecf4', font: { family: 'Manrope', size: 12 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateRefundServiceChart(refundData) {
+            const serviceData = {};
+            
+            refundData.forEach(row => {
+                const service = row.service_type || 'Unknown';
+                serviceData[service] = (serviceData[service] || 0) + 1;
+            });
+
+            const sortedServices = Object.entries(serviceData)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 10);
+
+            if (refundCharts.service) refundCharts.service.destroy();
+            
+            const ctx = document.getElementById('refundServiceChart').getContext('2d');
+            refundCharts.service = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: sortedServices.map(s => s[0]),
+                    datasets: [{
+                        label: 'Occurrences',
+                        data: sortedServices.map(s => s[1]),
+                        backgroundColor: '#4ade80',
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    indexAxis: 'y',
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            ticks: { color: '#8b95a8', precision: 0 },
+                            grid: { color: 'rgba(42, 49, 68, 0.5)' }
+                        },
+                        y: {
+                            ticks: { color: '#8b95a8' },
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateRefundAgentChart(refundData) {
+            const agentData = {};
+            
+            refundData.forEach(row => {
+                const agent = row.agent_name || 'Unknown';
+                agentData[agent] = (agentData[agent] || 0) + 1;
+            });
+
+            const sortedAgents = Object.entries(agentData)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 10);
+
+            if (refundCharts.agent) refundCharts.agent.destroy();
+            
+            const ctx = document.getElementById('refundAgentChart').getContext('2d');
+            refundCharts.agent = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: sortedAgents.map(a => a[0]),
+                    datasets: [{
+                        label: 'Handled',
+                        data: sortedAgents.map(a => a[1]),
+                        backgroundColor: '#22d3ee',
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: { color: '#8b95a8', precision: 0 },
+                            grid: { color: 'rgba(42, 49, 68, 0.5)' }
+                        },
+                        x: {
+                            ticks: { color: '#8b95a8' },
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateRefundTable(refundData) {
+            const tbody = document.getElementById('refundTransactionTable');
+            tbody.innerHTML = '';
+
+            const start = (refundCurrentPage - 1) * ITEMS_PER_PAGE;
+            const end = start + ITEMS_PER_PAGE;
+            const pageData = refundData.slice(start, end);
+
+            pageData.forEach(row => {
+                const tr = document.createElement('tr');
+                const amount = parseFloat(row.amount) || 0;
+                const date = row.balanceitem_created_at ? new Date(row.balanceitem_created_at).toLocaleDateString() : 'N/A';
+                const ticketId = row.ticket_id || 'N/A';
+                
+                tr.innerHTML = `
+                    <td>${date}</td>
+                    <td><span style="font-family: 'JetBrains Mono', monospace; color: var(--accent-secondary);">${ticketId}</span></td>
+                    <td>${row.agent_name || 'N/A'}</td>
+                    <td><span class="badge ${row.side?.toLowerCase() || ''}">${row.side || 'N/A'}</span></td>
+                    <td>${row.service_type || 'N/A'}</td>
+                    <td class="${amount >= 0 ? 'amount-positive' : 'amount-negative'}">
+                        ${amount >= 0 ? '+' : ''}$${Math.abs(amount).toFixed(2)}
+                    </td>
+                    <td style="max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                        ${row.note || 'N/A'}
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            updateRefundPagination(refundData.length);
+        }
+
+        function updateRefundPagination(totalItems) {
+            const pagination = document.getElementById('refundPagination');
+            pagination.innerHTML = '';
+
+            const totalPages = Math.ceil(totalItems / ITEMS_PER_PAGE);
+            
+            // Previous button
+            const prevBtn = document.createElement('button');
+            prevBtn.textContent = '← Previous';
+            prevBtn.disabled = refundCurrentPage === 1;
+            prevBtn.onclick = () => {
+                if (refundCurrentPage > 1) {
+                    refundCurrentPage--;
+                    updateRefundAnalysis();
+                }
+            };
+            pagination.appendChild(prevBtn);
+
+            // Page numbers
+            const maxButtons = 5;
+            let startPage = Math.max(1, refundCurrentPage - Math.floor(maxButtons / 2));
+            let endPage = Math.min(totalPages, startPage + maxButtons - 1);
+            
+            if (endPage - startPage < maxButtons - 1) {
+                startPage = Math.max(1, endPage - maxButtons + 1);
+            }
+
+            for (let i = startPage; i <= endPage; i++) {
+                const pageBtn = document.createElement('button');
+                pageBtn.textContent = i;
+                pageBtn.className = i === refundCurrentPage ? 'active' : '';
+                pageBtn.onclick = () => {
+                    refundCurrentPage = i;
+                    updateRefundAnalysis();
+                };
+                pagination.appendChild(pageBtn);
+            }
+
+            // Next button
+            const nextBtn = document.createElement('button');
+            nextBtn.textContent = 'Next →';
+            nextBtn.disabled = refundCurrentPage === totalPages;
+            nextBtn.onclick = () => {
+                if (refundCurrentPage < totalPages) {
+                    refundCurrentPage++;
+                    updateRefundAnalysis();
+                }
+            };
+            pagination.appendChild(nextBtn);
+        }
+
+        function updateStats() {
+            let totalCredits = 0;
+            let totalDebits = 0;
+
+            filteredData.forEach(row => {
+                const amount = parseFloat(row.amount) || 0;
+                if (amount > 0) {
+                    totalCredits += amount;
+                } else {
+                    totalDebits += Math.abs(amount);
+                }
+            });
+
+            const netBalance = totalCredits - totalDebits;
+
+            document.getElementById('totalCredits').textContent = '$' + totalCredits.toFixed(2);
+            document.getElementById('totalDebits').textContent = '$' + totalDebits.toFixed(2);
+            document.getElementById('netBalance').textContent = '$' + netBalance.toFixed(2);
+            document.getElementById('netBalance').className = 'stat-value ' + (netBalance >= 0 ? 'positive' : 'negative');
+            document.getElementById('totalTransactions').textContent = filteredData.length.toLocaleString();
+        }
+
+        function updateCharts() {
+            updateRefundTrendChart();
+            updateSideChart();
+            updateServiceChart();
+            updateAgentChart();
+        }
+
+        function updateRefundTrendChart() {
+            // Get all refund reasons
+            const refundReasons = [...new Set(filteredData
+                .map(row => row.refund_reason)
+                .filter(reason => reason && reason.trim() !== ''))]
+                .slice(0, 5); // Top 5 refund reasons
+            
+            // Group data by week and refund reason
+            const weeklyData = {};
+            
+            filteredData.forEach(row => {
+                if (row.balanceitem_created_at && row.refund_reason && row.refund_reason.trim() !== '') {
+                    const date = new Date(row.balanceitem_created_at);
+                    // Get the week start (Monday)
+                    const weekStart = new Date(date);
+                    const day = weekStart.getDay();
+                    const diff = weekStart.getDate() - day + (day === 0 ? -6 : 1);
+                    weekStart.setDate(diff);
+                    weekStart.setHours(0, 0, 0, 0);
+                    
+                    const weekKey = weekStart.toISOString().split('T')[0];
+                    
+                    if (!weeklyData[weekKey]) {
+                        weeklyData[weekKey] = {};
+                        refundReasons.forEach(reason => {
+                            weeklyData[weekKey][reason] = 0;
+                        });
+                    }
+                    
+                    if (refundReasons.includes(row.refund_reason)) {
+                        weeklyData[weekKey][row.refund_reason]++;
+                    }
+                }
+            });
+
+            const sortedWeeks = Object.keys(weeklyData).sort();
+            const labels = sortedWeeks.map(w => {
+                const date = new Date(w);
+                return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            });
+
+            // Create datasets for each refund reason
+            const colors = [
+                '#4ade80',
+                '#22d3ee',
+                '#fbbf24',
+                '#86efac',
+                '#0ea5e9'
+            ];
+
+            const datasets = refundReasons.map((reason, index) => ({
+                label: reason,
+                data: sortedWeeks.map(week => weeklyData[week][reason] || 0),
+                borderColor: colors[index % colors.length],
+                backgroundColor: colors[index % colors.length] + '33',
+                tension: 0.4,
+                fill: false
+            }));
+
+            if (charts.refundTrend) charts.refundTrend.destroy();
+            
+            const ctx = document.getElementById('refundTrendChart').getContext('2d');
+            charts.refundTrend = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    },
+                    plugins: {
+                        legend: {
+                            labels: { 
+                                color: '#e8ecf4', 
+                                font: { family: 'Manrope', size: 11 },
+                                padding: 10
+                            },
+                            position: 'top'
+                        },
+                        tooltip: {
+                            backgroundColor: '#1a1f2e',
+                            titleColor: '#e8ecf4',
+                            bodyColor: '#8b95a8',
+                            borderColor: '#2a3144',
+                            borderWidth: 1
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: { 
+                                color: '#8b95a8',
+                                precision: 0
+                            },
+                            grid: { color: 'rgba(42, 49, 68, 0.5)' }
+                        },
+                        x: {
+                            ticks: { color: '#8b95a8' },
+                            grid: { color: 'rgba(42, 49, 68, 0.5)' }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateSideChart() {
+            const sideData = { Customer: 0, Contractor: 0 };
+            
+            filteredData.forEach(row => {
+                const amount = Math.abs(parseFloat(row.amount) || 0);
+                if (row.side === 'Customer') {
+                    sideData.Customer += amount;
+                } else if (row.side === 'Contractor') {
+                    sideData.Contractor += amount;
+                }
+            });
+
+            if (charts.side) charts.side.destroy();
+            
+            const ctx = document.getElementById('sideChart').getContext('2d');
+            charts.side = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Customer', 'Contractor'],
+                    datasets: [{
+                        data: [sideData.Customer, sideData.Contractor],
+                        backgroundColor: ['#4ade80', '#22d3ee'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: {
+                            labels: { color: '#e8ecf4', font: { family: 'Manrope', size: 12 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateServiceChart() {
+            const serviceData = {};
+            
+            filteredData.forEach(row => {
+                const service = row.service_type || 'Unknown';
+                const amount = Math.abs(parseFloat(row.amount) || 0);
+                serviceData[service] = (serviceData[service] || 0) + amount;
+            });
+
+            const sortedServices = Object.entries(serviceData)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 10);
+
+            if (charts.service) charts.service.destroy();
+            
+            const ctx = document.getElementById('serviceChart').getContext('2d');
+            charts.service = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: sortedServices.map(s => s[0]),
+                    datasets: [{
+                        label: 'Amount',
+                        data: sortedServices.map(s => s[1]),
+                        backgroundColor: '#4ade80',
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    indexAxis: 'y',
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            ticks: { color: '#8b95a8' },
+                            grid: { color: 'rgba(42, 49, 68, 0.5)' }
+                        },
+                        y: {
+                            ticks: { color: '#8b95a8' },
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateAgentChart() {
+            const agentData = {};
+            
+            filteredData.forEach(row => {
+                const agent = row.agent_name || 'Unknown';
+                agentData[agent] = (agentData[agent] || 0) + 1;
+            });
+
+            const sortedAgents = Object.entries(agentData)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 10);
+
+            if (charts.agent) charts.agent.destroy();
+            
+            const ctx = document.getElementById('agentChart').getContext('2d');
+            charts.agent = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: sortedAgents.map(a => a[0]),
+                    datasets: [{
+                        label: 'Transactions',
+                        data: sortedAgents.map(a => a[1]),
+                        backgroundColor: '#22d3ee',
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: { color: '#8b95a8', precision: 0 },
+                            grid: { color: 'rgba(42, 49, 68, 0.5)' }
+                        },
+                        x: {
+                            ticks: { color: '#8b95a8' },
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateTable() {
+            const tbody = document.getElementById('transactionTable');
+            tbody.innerHTML = '';
+
+            const start = (currentPage - 1) * ITEMS_PER_PAGE;
+            const end = start + ITEMS_PER_PAGE;
+            const pageData = filteredData.slice(start, end);
+
+            pageData.forEach(row => {
+                const tr = document.createElement('tr');
+                const amount = parseFloat(row.amount) || 0;
+                const date = row.balanceitem_created_at ? new Date(row.balanceitem_created_at).toLocaleDateString() : 'N/A';
+                const ticketId = row.ticket_id || 'N/A';
+                
+                tr.innerHTML = `
+                    <td>${date}</td>
+                    <td><span style="font-family: 'JetBrains Mono', monospace; color: var(--accent-secondary);">${ticketId}</span></td>
+                    <td>${row.agent_name || 'N/A'}</td>
+                    <td><span class="badge ${row.side?.toLowerCase() || ''}">${row.side || 'N/A'}</span></td>
+                    <td>${row.service_type || 'N/A'}</td>
+                    <td class="${amount >= 0 ? 'amount-positive' : 'amount-negative'}">
+                        ${amount >= 0 ? '+' : ''}$${Math.abs(amount).toFixed(2)}
+                    </td>
+                    <td style="max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                        ${row.note || 'N/A'}
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            updatePagination();
+        }
+
+        function updatePagination() {
+            const pagination = document.getElementById('pagination');
+            pagination.innerHTML = '';
+
+            const totalPages = Math.ceil(filteredData.length / ITEMS_PER_PAGE);
+            
+            // Previous button
+            const prevBtn = document.createElement('button');
+            prevBtn.textContent = '← Previous';
+            prevBtn.disabled = currentPage === 1;
+            prevBtn.onclick = () => {
+                if (currentPage > 1) {
+                    currentPage--;
+                    updateTable();
+                }
+            };
+            pagination.appendChild(prevBtn);
+
+            // Page numbers
+            const maxButtons = 5;
+            let startPage = Math.max(1, currentPage - Math.floor(maxButtons / 2));
+            let endPage = Math.min(totalPages, startPage + maxButtons - 1);
+            
+            if (endPage - startPage < maxButtons - 1) {
+                startPage = Math.max(1, endPage - maxButtons + 1);
+            }
+
+            for (let i = startPage; i <= endPage; i++) {
+                const pageBtn = document.createElement('button');
+                pageBtn.textContent = i;
+                pageBtn.className = i === currentPage ? 'active' : '';
+                pageBtn.onclick = () => {
+                    currentPage = i;
+                    updateTable();
+                };
+                pagination.appendChild(pageBtn);
+            }
+
+            // Next button
+            const nextBtn = document.createElement('button');
+            nextBtn.textContent = 'Next →';
+            nextBtn.disabled = currentPage === totalPages;
+            nextBtn.onclick = () => {
+                if (currentPage < totalPages) {
+                    currentPage++;
+                    updateTable();
+                }
+            };
+            pagination.appendChild(nextBtn);
+        }
+
+        // No default data loading - users must upload their own CSV
+        window.addEventListener('load', () => {
+            console.log('Dashboard ready. Please upload a CSV file to begin.');
+        });
+    </script>
+</body>
+</html>
